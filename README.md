@@ -1,4 +1,29 @@
-# <a name="README"> Terraforming Mars Open-source
+# <a name="README"> Terraforming Mars — New UI
+
+This repository is a fork of [terraforming-mars/terraforming-mars](https://github.com/terraforming-mars/terraforming-mars),
+the open-source online implementation of Terraforming Mars. It keeps the upstream game engine and rules, and
+replaces the in-game client with a **new user interface**.
+
+![New UI screenshot](docs/screenshot.png)
+
+### What's different
+
+- **Single-screen layout.** The board, the current context and your hand are all visible at once, with no page scrolling.
+- **Status bar and player strip.** Generation, global parameters, deck size and every player's resources and production sit
+  in compact rows at the top.
+- **Context tabs.** Played cards, colonies, Turmoil, milestones & awards, standard projects and the game log share one
+  tabbed panel beside the board.
+- **Prompt dock.** The current prompt and the Undo, End Turn and Pass buttons stay in a fixed panel on the right.
+- **Click-to-act.** Highlighted cards, colonies, parties, projects, milestones and resources can be clicked directly to take
+  that action.
+- **Hand drawer.** Cards in hand are shown along the bottom, with sorting by cost, type, resource or VP.
+
+Everything below this line comes from the upstream project's README. It describes the original project, and its links
+(public server, Discord, wiki, issue tracker) point to the original project, not this fork.
+
+---
+
+# Terraforming Mars Open-source
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/bafolts/terraforming-mars/main/assets/expansion_icons/expansion_icon_corporateEra.png">
