@@ -736,4 +736,19 @@ describe('Player', () => {
     expect(player.cardsInHand).to.have.members([cards[0], cards[2]]);
     expect(player.megaCredits).eq(14);
   });
+
+  it('tags main action menu options with action ids', () => {
+    const [/* game */, player] = testGame(2);
+    player.megaCredits = 100;
+    player.heat = 8;
+    player.plants = 8;
+    player.cardsInHand.push(new Pets());
+
+    const actions = cast(player.getActions(), OrOptions);
+
+    expect(actions.options.map((option) => option.actionId)).to.include.members(
+      ['convertPlants', 'convertHeat', 'playCard', 'award', 'standardProject', 'pass', 'sellPatents']);
+    const model = actions.toModel(player);
+    expect(model.options.map((option) => option.actionId)).deep.eq(actions.options.map((option) => option.actionId));
+  });
 });

@@ -11,13 +11,14 @@
   </div>
 </template>
 <script lang="ts">
-import {defineComponent} from 'vue';
+import {defineComponent, inject} from 'vue';
 import Colony from '@/client/components/colonies/Colony.vue';
 import AppButton from '@/client/components/common/AppButton.vue';
 import {SelectColonyModel} from '@/common/models/PlayerInputModel';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
 import {SelectColonyResponse} from '@/common/inputs/InputResponse';
 import {ColonyName} from '@/common/colonies/ColonyName';
+import {InputHint, TURN_CONTROLLER_KEY} from '@/client/components/actions/turnActions';
 
 type DataModel = {
   selectedColony: ColonyName | undefined,
@@ -45,10 +46,22 @@ export default defineComponent({
       type: Boolean,
     },
   },
+  setup() {
+    const hint: InputHint = {...inject(TURN_CONTROLLER_KEY, undefined)?.hint};
+    return {initialHint: hint};
+  },
   data(): DataModel {
     return {
       selectedColony: undefined,
     };
+  },
+  mounted() {
+    // A colony the player already clicked on is answered without asking again.
+    const hinted = this.initialHint.colony;
+    if ((this.playerinput.coloniesModel ?? []).some((colony) => colony.name === hinted)) {
+      this.selectedColony = hinted;
+      this.saveData();
+    }
   },
   components: {
     Colony,

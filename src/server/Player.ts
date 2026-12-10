@@ -20,6 +20,7 @@ import {PartyHooks} from './turmoil/parties/PartyHooks';
 import {PartyName} from '../common/turmoil/PartyName';
 import {Phase} from '../common/Phase';
 import {PlayerInput} from './PlayerInput';
+import {ActionId} from '../common/inputs/ActionId';
 import {Resource} from '../common/Resource';
 import {CardResource} from '../common/CardResource';
 import {SelectCard} from './inputs/SelectCard';
@@ -1608,19 +1609,19 @@ export class Player implements IPlayer {
           this.claimMilestone(milestone);
           return undefined;
         }));
-      action.options.push(milestoneOption);
+      action.options.push(withActionId(milestoneOption, 'milestone'));
     }
 
     // Convert Plants
     const convertPlants = new ConvertPlants();
     if (convertPlants.canAct(this)) {
-      action.options.push(convertPlants.action(this));
+      action.options.push(withActionId(convertPlants.action(this), 'convertPlants'));
     }
 
     // Convert Heat. Kelvinists kp03 swaps in a 6-heat variant in this slot.
     if (PartyHooks.shouldApplyPolicy(this, PartyName.KELVINISTS, 'kp03')) {
       if (KELVINISTS_POLICY_3.canAct(this)) {
-        action.options.push(KELVINISTS_POLICY_3.action(this));
+        action.options.push(withActionId(KELVINISTS_POLICY_3.action(this), 'convertHeat'));
       }
     } else {
       const convertHeat = new ConvertHeat();
@@ -1634,26 +1635,26 @@ export class Player implements IPlayer {
             option.eligibleForDefault = false;
           }
         }
-        action.options.push(option);
+        action.options.push(withActionId(option, 'convertHeat'));
       }
     }
 
     // Turmoil
     const turmoilInput = TurmoilHandler.partyAction(this);
     if (turmoilInput !== undefined) {
-      action.options.push(turmoilInput);
+      action.options.push(withActionId(turmoilInput, 'rulingPolicy'));
     }
 
     // Action cards
     const playableActionCards = this.getPlayableActionCards();
     if (playableActionCards.length > 0) {
-      action.options.push(this.selectCardAction('Perform an action from a played card', playableActionCards));
+      action.options.push(withActionId(this.selectCardAction('Perform an action from a played card', playableActionCards), 'cardAction'));
     }
 
     // CEO cards
     const ceoOpgAction = this.getPlayCeoOPGAction();
     if (ceoOpgAction !== undefined) {
-      action.options.push(ceoOpgAction);
+      action.options.push(withActionId(ceoOpgAction, 'ceoAction'));
     }
 
     // Playable cards
@@ -1662,21 +1663,21 @@ export class Player implements IPlayer {
       const unplayableCards = oneWayDifference(this.getCandidateCardsToPlay(), playableCards);
       const cards = [...playableCards, ...unplayableCards];
       const enabled = [...Array(playableCards.length).fill(true), ...Array(unplayableCards.length).fill(false)];
-      action.options.push(new SelectProjectCardToPlay(this, cards, {
+      action.options.push(withActionId(new SelectProjectCardToPlay(this, cards, {
         enabled: enabled,
-      }));
+      }), 'playCard'));
     }
 
     // Trade with colonies
     const coloniesTradeAction = this.colonies.coloniesTradeAction();
     if (coloniesTradeAction !== undefined) {
-      action.options.push(coloniesTradeAction);
+      action.options.push(withActionId(coloniesTradeAction, 'trade'));
     }
 
     // Add delegates
     const input = this.game.turmoil?.getSendDelegateInput(this);
     if (input !== undefined) {
-      action.options.push(input);
+      action.options.push(withActionId(input, 'delegate'));
     }
 
     // End turn
@@ -1685,7 +1686,7 @@ export class Player implements IPlayer {
       !this.game.gameOptions.fastModeOption &&
       this.allOtherPlayersHavePassed() === false &&
       !headStartInEffect) {
-      action.options.push(this.endTurnOption());
+      action.options.push(withActionId(this.endTurnOption(), 'endTurn'));
     }
 
     // Fund award
@@ -1697,29 +1698,29 @@ export class Player implements IPlayer {
       remainingAwards.options = this.game.awards
         .filter((award: IAward) => this.game.hasBeenFunded(award) === false)
         .map((award: IAward) => this.fundAward(award));
-      action.options.push(remainingAwards);
+      action.options.push(withActionId(remainingAwards, 'award'));
     }
 
     // Standard Projects. During Head Start, only options the player can take are offered.
     const standardProjects = this.getStandardProjectOption();
     if (standardProjects.config?.enabled?.includes(true) || !headStartInEffect) {
-      action.options.push(standardProjects);
+      action.options.push(withActionId(standardProjects, 'standardProject'));
     }
 
     // Pass. Head Start's actions can't be passed.
     if (!headStartInEffect) {
-      action.options.push(this.passOption());
+      action.options.push(withActionId(this.passOption(), 'pass'));
     }
 
     // Sell patents
     const sellPatents = new SellPatentsStandardProject();
     if (sellPatents.canAct(this)) {
-      action.options.push(sellPatents.action(this));
+      action.options.push(withActionId(sellPatents.action(this), 'sellPatents'));
     }
 
     // Propose undo action only if you have done one action this turn
     if (this.actionsTakenThisRound > 0 && this.game.gameOptions.undoOption && !headStartInEffect) {
-      action.options.push(new UndoActionOption());
+      action.options.push(withActionId(new UndoActionOption(), 'undo'));
     }
 
     return action;
@@ -2019,4 +2020,10 @@ export class Player implements IPlayer {
     const action = new SimpleDeferredAction(this, cb, priority);
     this.game.defer(action);
   }
+}
+
+/** Tags `input` with `actionId` so the client can identify it in the action menu. */
+function withActionId<T extends PlayerInput>(input: T, actionId: ActionId): T {
+  input.actionId = actionId;
+  return input;
 }

@@ -16,7 +16,13 @@ export class OrOptions extends OptionsInput<undefined> {
       title: this.title,
       buttonLabel: this.buttonLabel,
       type: 'or',
-      options: this.options.map((option) => option.toModel(player)),
+      options: this.options.map((option) => {
+        const optionModel = option.toModel(player);
+        if (option.actionId !== undefined) {
+          optionModel.actionId = option.actionId;
+        }
+        return optionModel;
+      }),
     };
     if (initialIdx > -1) {
       model.initialIdx = initialIdx;

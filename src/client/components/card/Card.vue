@@ -1,5 +1,5 @@
 <template>
-  <div class="card-container filter-div hover-hide-res" :class="cardClasses">
+  <div class="card-container filter-div hover-hide-res" :class="cardClasses" @mouseenter="showPreview" @mouseleave="cardPreview?.hide()">
     <div class="card-content-wrapper" v-i18n @mouseover="hovering = true" @mouseleave="hovering = false">
       <div v-if="!isStandardProject" class="card-cost-and-tags">
         <CardCost :amount="cost" :newCost="reducedCost" />
@@ -24,7 +24,7 @@
 
 <script lang="ts">
 
-import {defineComponent} from 'vue';
+import {defineComponent, inject} from 'vue';
 
 import {CardModel} from '@/common/models/CardModel';
 import CardTitle from './CardTitle.vue';
@@ -46,6 +46,10 @@ import {ClientCard} from '@/common/cards/ClientCard';
 import {Color} from '@/common/Color';
 import {CardRequirementDescriptor} from '@/common/cards/CardRequirementDescriptor';
 import {GameModule} from '@/common/cards/GameModule';
+import {CARD_PREVIEW_KEY} from '@/client/components/card/cardPreview';
+
+/** Cards drawn at least this fraction of their full size get no preview. */
+const PREVIEW_BELOW_SCALE = 0.9;
 
 
 export default defineComponent({
@@ -88,10 +92,26 @@ export default defineComponent({
       default: false,
     },
   },
+  setup() {
+    return {cardPreview: inject(CARD_PREVIEW_KEY, undefined)};
+  },
   data() {
     return {
       hovering: false,
     };
+  },
+  methods: {
+    /* Shows this card full size over the screen when it is drawn smaller than that. */
+    showPreview(event: MouseEvent) {
+      const element = event.currentTarget;
+      if (this.cardPreview === undefined || !(element instanceof HTMLElement) || element.offsetWidth === 0) {
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      if (rect.width / element.offsetWidth < PREVIEW_BELOW_SCALE) {
+        this.cardPreview.show(this.card, rect);
+      }
+    },
   },
   computed: {
     cardInstance(): ClientCard {

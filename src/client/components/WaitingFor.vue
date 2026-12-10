@@ -11,7 +11,7 @@
         (⌛ <span v-for="color in playersWaitingFor" class="log-player" :class="playerColorClass(color, 'bg')" :key="color">{{ getPlayerName(color) }}</span>)
       </template>
     </template>
-    <div v-if="waitingfor !== undefined" class="wf-root">
+    <div v-if="waitingfor !== undefined && showInput" class="wf-root">
       <PlayerInputFactory :players="playerView.players"
         :playerView="playerView"
         :playerinput="waitingfor"
@@ -89,6 +89,11 @@ export default defineComponent({
     requestId: {
       type: String as () => string | undefined,
       default: undefined,
+    },
+    /** When false, the input is not shown, but updates are still fetched. */
+    showInput: {
+      type: Boolean,
+      default: true,
     },
   },
   data(): DataModel {

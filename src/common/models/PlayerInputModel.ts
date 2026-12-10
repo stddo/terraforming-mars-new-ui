@@ -11,12 +11,15 @@ import {GlobalEventName} from '../turmoil/globalEvents/GlobalEventName';
 import {Warning} from '../cards/Warning';
 import {Units} from '../Units';
 import {ClaimedToken} from '../underworld/UnderworldPlayerData';
+import {ActionId} from '../inputs/ActionId';
 
 export type BaseInputModel = {
   title: string | Message;
   warning?: string | Message;
   buttonLabel: string;
   optional?: boolean;
+  /** Identifier of this input when it is an option in the main action menu. */
+  actionId?: ActionId;
 }
 
 export type AndOptionsModel = BaseInputModel & {

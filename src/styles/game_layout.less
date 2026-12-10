@@ -1,0 +1,929 @@
+// Single-screen game layout: status bar, players strip, board, context tabs, prompt dock and hand.
+// Designed for 1920x1080 and larger; only individual panels scroll.
+
+@layout-gap: 6px;
+@panel-bg: rgba(0, 0, 0, 0.55);
+@panel-border: 1px solid rgba(255, 255, 255, 0.12);
+@dock-width: 420px;
+@hand-height: 250px;
+@highlight: #c97e23;
+// Outline of game objects the player can act on now.
+@actionable: #3ddc84;
+
+body:has(.game-layout) {
+  overflow: hidden;
+}
+
+.topmost-player-home .main-container,
+.topmost-spectator-home .main-container {
+  margin: 0;
+}
+
+#player-home, #spectator-home {
+  padding: 0;
+}
+
+.game-layout {
+  display: grid;
+  height: 100vh;
+  overflow: hidden;
+  gap: @layout-gap;
+  padding: @layout-gap;
+  box-sizing: border-box;
+  grid-template:
+    "status   status   status "  auto
+    "players  players  players"  auto
+    "board    context  dock   "  minmax(0, 1fr)
+    "hand     hand     dock   "  @hand-height / minmax(560px, 36vw) minmax(0, 1fr) @dock-width;
+
+  &.game-layout--no-hand {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "status   status   status "
+      "players  players  players"
+      "board    context  dock   ";
+  }
+
+  &.game-layout--no-dock {
+    grid-template-columns: minmax(560px, 36vw) minmax(0, 1fr);
+    grid-template-areas:
+      "status   status "
+      "players  players"
+      "board    context"
+      "hand     hand   ";
+  }
+
+  &.game-layout--no-dock.game-layout--no-hand {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "status   status "
+      "players  players"
+      "board    context";
+  }
+}
+
+.game-layout-status { grid-area: status; }
+.game-layout-players { grid-area: players; min-width: 0; }
+
+.game-layout-board,
+.game-layout-context,
+.game-layout-dock,
+.game-layout-hand {
+  min-width: 0;
+  min-height: 0;
+  background: @panel-bg;
+  border: @panel-border;
+  border-radius: 6px;
+}
+
+.game-layout-board {
+  grid-area: board;
+  overflow: hidden;
+  position: relative;
+}
+
+.game-layout-context {
+  grid-area: context;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.game-layout-dock {
+  grid-area: dock;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.game-layout-hand {
+  grid-area: hand;
+  overflow: hidden;
+}
+
+.game-layout-setup {
+  flex: 1;
+  overflow: auto;
+  padding: 10px;
+}
+
+// Scales its content down to fit the box.
+.fit-to-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+
+  .fit-to-box-content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+  }
+
+  .board-cont {
+    margin-top: 0;
+  }
+}
+
+// Status bar
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  padding: 0 10px;
+  background: @panel-bg;
+  border: @panel-border;
+  border-radius: 6px;
+  font-family: Prototype, sans-serif;
+  color: @text_main;
+
+  &.status-bar--acting {
+    box-shadow: 0 0 6px 2px @highlight;
+  }
+
+  .status-bar-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-bar-label {
+    font-size: 14px;
+    opacity: 0.8;
+  }
+
+  .status-bar-value {
+    font-size: 26px;
+  }
+
+  // GlobalParameterValue and MoonGlobalParameterValue were drawn for the old vertical sidebar.
+  .status-bar-params.global-params {
+    flex-direction: row;
+    gap: 14px;
+
+    > div {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+    }
+
+    .temperature-tile,
+    .oxygen-tile,
+    .ocean-tile,
+    .venus-tile,
+    .moon-tile {
+      margin: 0;
+      height: 28px;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: contain;
+      filter: none;
+    }
+
+    .temperature-tile {
+      width: 10px;
+    }
+
+    .oxygen-tile,
+    .ocean-tile,
+    .moon-tile {
+      width: 26px;
+    }
+
+    .venus-tile {
+      width: 40px;
+    }
+
+    .moon-tile {
+      background-image: url(./assets/tags/moon.png);
+    }
+
+    .global-params-value {
+      font-family: Prototype, sans-serif;
+      font-size: 22px;
+      margin: 0;
+    }
+
+    .checkmark {
+      width: 18px;
+      height: 18px;
+    }
+
+    .moon-params-value {
+      display: flex;
+      gap: 3px;
+      font-family: Prototype, sans-serif;
+      font-size: 15px;
+
+      span {
+        padding: 0 3px;
+        border-radius: 2px;
+      }
+
+      .habitat {
+        background-color: #0e7a99;
+      }
+
+      .logistic {
+        background-color: rgb(192, 192, 192);
+        color: black;
+      }
+
+      .mining {
+        background-color: #915d26;
+      }
+    }
+  }
+
+  .party-name-indicator {
+    margin: 0;
+  }
+
+  .status-bar-spacer {
+    flex: 1;
+  }
+
+  .status-bar-cube {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+  }
+
+  // The language, info, help and settings boxes were pinned to the old sidebar's corners.
+  .status-bar-icons {
+    gap: 4px;
+
+    .sidebar-item {
+      position: relative;
+      inset: auto;
+      margin: 0;
+      width: 40px;
+      height: 40px;
+      padding: 2px;
+    }
+
+    .sidebar-item--is-active::after {
+      display: none;
+    }
+
+    // Their panels opened to the right of the sidebar; here they open downwards, aligned right.
+    .preferences-panel,
+    .info-panel {
+      inset: 44px 0 auto auto;
+      z-index: 400;
+    }
+  }
+}
+
+// Players strip: one line per player.
+.players-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.player-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #e6e1e1;
+  font-family: Prototype, sans-serif;
+  font-size: 15px;
+
+  &.player-row--self {
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+
+  &.player-row--active {
+    border-color: @highlight;
+    box-shadow: 0 0 6px 1px @highlight;
+  }
+
+  &.player-row--passed {
+    opacity: 0.6;
+  }
+
+  .player-row-first {
+    background: #aaa;
+    color: black;
+    border-radius: 3px;
+    padding: 0 3px;
+    font-size: 12px;
+  }
+
+  .player-row-name {
+    width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: Ubuntu, sans-serif;
+    font-weight: bold;
+    text-shadow: 0 1px 1px #000;
+  }
+
+  .player-row-corp {
+    width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: Ubuntu, sans-serif;
+    font-size: 13px;
+    opacity: 0.85;
+
+    span + span::before {
+      content: ' + ';
+    }
+  }
+
+  .player-row-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .player-row-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .player-row-resource {
+    min-width: 62px;
+  }
+
+  .player-row-production {
+    font-size: 12px;
+    color: #d9a77e;
+  }
+
+  .player-row-resource--convertible {
+    outline: 2px solid @highlight;
+    border-radius: 4px;
+    padding: 0 3px;
+    cursor: pointer;
+  }
+
+  .player-row-tags {
+    display: inline-flex;
+    gap: 6px;
+    overflow: hidden;
+    flex: 1 1 auto;
+  }
+
+  .player-row-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    font-size: 13px;
+  }
+
+  // Reuses the tag images, which are drawn for 40px tags.
+  .player-row-tag-icon {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    background-size: 18px 18px;
+    background-repeat: no-repeat;
+    border-radius: 50%;
+  }
+
+  .player-row-status {
+    margin-left: auto;
+
+    .player-action-status-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 1px 8px;
+      border-radius: 4px;
+      font-size: 13px;
+      background: rgba(0, 0, 0, 0.3);
+    }
+
+    .player-action-status-container--active {
+      background: #e6e1e1;
+      color: #000;
+    }
+
+    .player-timer {
+      display: flex;
+    }
+  }
+}
+
+// Context tabs
+.context-tabs {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.context-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 4px 0 4px;
+  border-bottom: @panel-border;
+}
+
+.context-tab {
+  position: relative;
+  background: rgba(255, 255, 255, 0.06);
+  color: @text_main;
+  border: none;
+  border-radius: 6px 6px 0 0;
+  padding: 6px 14px;
+  font-size: 15px;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  &.context-tab--selected {
+    background: @bg_action;
+    color: @text_action;
+  }
+
+  .context-tab-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: @highlight;
+  }
+}
+
+.context-tabs-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+
+  .log-panel {
+    height: 100%;
+    max-height: none;
+    max-width: none;
+  }
+}
+
+// Prompt dock
+.prompt-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+
+  &.prompt-dock--acting {
+    box-shadow: inset 0 0 0 2px @highlight;
+    border-radius: 6px;
+  }
+
+  .prompt-dock-status {
+    font-family: Prototype, sans-serif;
+    font-size: 18px;
+    color: @text_main;
+  }
+
+  .prompt-dock-hint {
+    opacity: 0.8;
+    font-size: 14px;
+  }
+
+  .prompt-dock-focused-header {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .prompt-dock-menu-toggle {
+    align-self: flex-start;
+  }
+
+  // Inputs in the dock show cards smaller.
+  .cardbox {
+    zoom: 0.75;
+  }
+}
+
+.prompt-dock-game-over {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 4px;
+  font-size: 18px;
+}
+
+.prompt-dock-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-top: @panel-border;
+}
+
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  .action-bar-button {
+    flex: 1 1 auto;
+  }
+}
+
+// Hand drawer: a header column, then the cards in one row.
+.hand-drawer {
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+
+  .hand-drawer-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: 120px;
+    flex: none;
+    padding: 6px 8px;
+    border-right: @panel-border;
+
+    .card-sort-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+  }
+
+  .hand-drawer-title {
+    font-family: Prototype, sans-serif;
+    font-size: 16px;
+  }
+
+  .hand-drawer-count {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+    padding: 0 8px;
+  }
+
+  .hand-drawer-cards {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 12px;
+    overflow: auto hidden;
+    // Room for the glow around clickable cards.
+    padding: 8px 10px 0 10px;
+  }
+
+  .hand-drawer-group {
+    display: flex;
+    align-items: flex-start;
+    flex: none;
+  }
+
+  .hand-drawer-group-title {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    opacity: 0.8;
+  }
+
+  .sortable-cards {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .cardbox {
+    zoom: 0.7;
+  }
+
+}
+
+// Full-size copy of the hovered card, drawn over everything.
+.card-preview {
+  position: fixed;
+  z-index: 600;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 16px black);
+}
+
+// Tableau and panels inside tabs
+.player-tableau {
+  .cardbox {
+    zoom: 0.8;
+  }
+
+  .player-tableau-subtitle {
+    font-family: Prototype, sans-serif;
+    margin: 8px 0 4px 0;
+  }
+}
+
+.standard-projects-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  .standard-projects-row {
+    display: flex;
+    justify-content: center;
+  }
+
+  // Cards normally keep 30px on their right only, which would push each row off centre.
+  .card-container {
+    margin: 15px 15px 10px 15px;
+  }
+
+  .standard-project--disabled {
+    opacity: 0.55;
+  }
+}
+
+.milestones-awards-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  .ma-title {
+    text-align: center;
+  }
+
+  .milestones-awards-row {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  // The descriptions are always shown, and the name box above each is a fixed size.
+  .ma-block .ma-description {
+    height: auto;
+  }
+}
+
+.colonies-panel {
+  // The fleets float over the page in the old layout; here they sit in a row above the tiles.
+  .colonies-fleets-cont {
+    position: static;
+    margin: 0 0 6px 0;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .colonies-player-fleets {
+    height: auto;
+  }
+
+  .colonies-fleet {
+    zoom: 0.6;
+  }
+
+  .player-home-colony-cont {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .colonies-panel-row {
+    display: flex;
+    justify-content: center;
+  }
+
+  // Colony tiles normally keep 30px on their right only, which would push each row off centre.
+  .colony-card {
+    margin: 15px 15px 10px 15px;
+  }
+
+  // A colony's hover hint sits above its neighbours, in readable text.
+  .action-target:hover {
+    z-index: 10;
+  }
+
+  // Wraps within its colony's width, so no colony's hint can run past the panel edge.
+  .tooltip::after {
+    font-size: 22px;
+    line-height: 1.3;
+    white-space: pre-wrap;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    z-index: 10;
+  }
+
+  // Starts at the colony's left edge rather than centred on it, so the panel edge doesn't clip it.
+  .tooltip.tooltip-bottom::after {
+    left: 0;
+    transform: translate(0, -0.4rem);
+  }
+
+  .tooltip.tooltip-bottom:hover::after {
+    transform: translate(0, 0.2rem);
+  }
+}
+
+// Turmoil parties are areas of the board rather than cards, so they glow as boxes.
+.action-target.board-party {
+  display: block;
+  // The party card reaches from the middle of the leader hexagon above to below the party bonus.
+  --action-frame-inset: -40px -3px -58px -3px;
+  // A notch around the leader hexagon, which is part of the board picture, so the frame doesn't cross it.
+  --action-frame-clip: polygon(
+    -24px -24px, 44px -24px, 44px 20px, 83px 43px, 122px 20px, 122px -24px,
+    calc(100% + 24px) -24px, calc(100% + 24px) calc(100% + 24px), -24px calc(100% + 24px)
+  );
+}
+
+// Leader tokens and the dominance marker sit above the party frame.
+.turmoil .leader-spot {
+  position: relative;
+}
+
+// Global events can't be clicked, so they don't grow on hover. Hovered cards show a full-size
+// preview instead of growing where panels would clip them.
+.game-layout .global-event:hover,
+.game-layout .filter-div:hover {
+  transform: none;
+}
+
+// Clickable game objects
+.action-target {
+  position: relative;
+  display: inline-block;
+
+  // A glow that follows the object's own outline and sits behind it.
+  &.action-target--available {
+    cursor: pointer;
+    filter: drop-shadow(0 0 2px @actionable) drop-shadow(0 0 5px fade(@actionable, 70%));
+
+    &:hover {
+      filter: drop-shadow(0 0 4px @actionable) drop-shadow(0 0 12px @actionable);
+    }
+  }
+
+  // Box-shaped objects, such as a Turmoil party, get a frame around their whole area.
+  &.action-target--box.action-target--available {
+    filter: none;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: var(--action-frame-inset, 0);
+      border-radius: 10px;
+      box-shadow: 0 0 0 2px @actionable, 0 0 8px 2px fade(@actionable, 60%);
+      pointer-events: none;
+      z-index: 1;
+      clip-path: var(--action-frame-clip, none);
+    }
+
+    &:hover::before {
+      box-shadow: 0 0 0 3px @actionable, 0 0 16px 6px @actionable;
+    }
+  }
+}
+
+// The disclaimer sits in the empty corner under the board instead of over the prompt dock.
+body:has(.game-layout) .notice {
+  left: 16px;
+  right: auto;
+  bottom: calc(@hand-height + 12px);
+  font-size: 11px;
+  opacity: 0.5;
+}
+
+.action-popover {
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  padding: 6px;
+  background: #222;
+  border: 1px solid @highlight;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px black;
+
+  .action-popover-item {
+    background: @bg_action;
+    color: @text_action;
+    border: none;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      filter: brightness(1.2);
+    }
+  }
+}
+
+// Another player's tableau, shown over the screen.
+.player-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  .player-overlay-panel {
+    width: 80vw;
+    height: 80vh;
+    display: flex;
+    flex-direction: column;
+    background: @bg_dynamic;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .player-overlay-content {
+    flex: 1;
+    overflow: auto;
+    padding: 10px;
+  }
+}
+
+// Draft, research and starting-card choices, shown over the dimmed game.
+.selection-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.selection-modal {
+  display: flex;
+  flex-direction: column;
+  max-width: 90vw;
+  max-height: 85vh;
+  min-width: 600px;
+  background: #15151a;
+  border: @panel-border;
+  border-radius: 8px;
+  box-shadow: 0 8px 40px black;
+
+  .selection-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 12px;
+    border-bottom: @panel-border;
+  }
+
+  .selection-modal-title {
+    font-family: Prototype, sans-serif;
+    font-size: 20px;
+  }
+
+  .selection-modal-body {
+    overflow: auto;
+    padding: 12px;
+  }
+}
+
+.selection-modal-pill {
+  position: fixed;
+  left: 50%;
+  bottom: calc(@hand-height + 16px);
+  transform: translateX(-50%);
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 16px;
+  background: #15151a;
+  border: 2px solid @actionable;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px black;
+  font-family: Prototype, sans-serif;
+}
+
+// Without a hand row, the disclaimer and the minimised dialog sit at the bottom of the screen.
+body:has(.game-layout--no-hand) {
+  .notice,
+  .selection-modal-pill {
+    bottom: 16px;
+  }
+}

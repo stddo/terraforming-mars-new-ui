@@ -1,236 +1,192 @@
 <template>
   <div id="player-home" :class="(game.turmoil ? 'with-turmoil': '')">
-    <TopBar :playerView="playerView" />
+    <GameLayout :hasDock="!isSetup" :hasHand="!isSetup">
+      <template #status>
+        <StatusBar :viewModel="playerView" :actingPlayer="isPlayerActing" :playerColor="thisPlayer.color" />
+      </template>
 
-    <div v-if="game.phase === 'end'">
-      <div class="player-home-block">
-        <DynamicTitle title="This game is over!" :color="thisPlayer.color" />
-        <a :href="'the-end?id='+ playerView.id" v-i18n>Go to game results</a>
-      </div>
-    </div>
+      <template #players>
+        <PlayersStrip :viewModel="playerView" @selectPlayer="onSelectPlayer" />
+      </template>
 
-    <Sidebar
-      :actingPlayer="isPlayerActing(playerView)"
-      :playerColor="thisPlayer.color"
-      :generation="game.generation"
-      :coloniesCount="game.colonies.length"
-      :temperature="game.temperature"
-      :oxygen="game.oxygenLevel"
-      :oceans="game.oceans"
-      :venus="game.venusScaleLevel"
-      :turmoil="game.turmoil"
-      :moonData="game.moon"
-      :gameOptions="game.gameOptions"
-      :playerNumber="playerView.players.length"
-      :lastSoloGeneration="game.lastSoloGeneration"
-      :deckSize="game.deckSize"
-      :discardPileSize="game.discardPileSize"
-      :otherDeckSizes="game.otherDeckSizes" />
+      <template #board>
+        <FitToBox>
+          <Board
+            :spaces="game.spaces"
+            :expansions="game.gameOptions.expansions"
+            :venusScaleLevel="game.venusScaleLevel"
+            :boardName="game.gameOptions.boardName"
+            :oceans_count="game.oceans"
+            :oxygen_level="game.oxygenLevel"
+            :temperature="game.temperature"
+            :altVenusBoard="game.gameOptions.altVenusBoard"
+            :aresData="game.aresData"
+            :tileView="tileView"
+            @toggleTileView="cycleTileView()" />
+        </FitToBox>
+      </template>
 
-    <div v-if="thisPlayer.tableau.length > 0">
-      <div class="player-home-block">
-        <GameBoardView
-          ref="gameBoardView"
-          :game="game"
-          :tileView="tileView"
-          :players="playerView.players"
-          @toggleTileView="cycleTileView()"
-        />
-      </div>
+      <template #context>
+        <ContextTabs :game="game" :selectedTab="selectedTab" :isPlayer="true" :badges="badges" @select="selectTab">
+          <template #tableau>
+            <PlayerTableau :player="thisPlayer" :actionable="true" />
+          </template>
+          <template #colonies>
+            <FitToBox><ColoniesPanel :colonies="game.colonies" :players="playerView.players" /></FitToBox>
+          </template>
+          <template #turmoil>
+            <FitToBox v-if="game.turmoil !== undefined"><Turmoil :turmoil="game.turmoil" /></FitToBox>
+          </template>
+          <template #moon>
+            <FitToBox v-if="game.moon !== undefined"><MoonBoard :model="game.moon" :tileView="tileView" /></FitToBox>
+          </template>
+          <template #pathfinders>
+            <PlanetaryTracks :tracks="game.pathfinders" :gameOptions="game.gameOptions" />
+          </template>
+          <template #delta>
+            <DeltaProjectBoard :players="playerView.players" />
+          </template>
+          <template #milestones>
+            <FitToBox :maxScale="1.5"><MilestonesAwardsPanel :milestones="game.milestones" :awards="game.awards" :showScores="playerView.players.length > 1" /></FitToBox>
+          </template>
+          <template #standardProjects>
+            <FitToBox :maxScale="1.5"><StandardProjectsPanel /></FitToBox>
+          </template>
+          <template #log>
+            <LogPanel :viewModel="playerView" :step="game.step" @spaceClicked="onSpaceClicked" />
+          </template>
+        </ContextTabs>
+      </template>
 
-      <a class="hotkey-target"></a>
-      <PlayersOverview class="player-home-block player-home-block--players nofloat" :playerView="playerView" id="shortkey-playersoverview" />
-
-      <a class="hotkey-target"></a>
-      <div class="player-home-block nofloat">
-        <LogPanel :viewModel="playerView" :step="game.step" @spaceClicked="onSpaceClicked" />
-      </div>
-
-      <a class="hotkey-target"></a>
-      <div class="player-home-block player-home-block--actions nofloat">
-        <a name="actions" class="player-home-anchor"></a>
-        <DynamicTitle title="Actions" :color="thisPlayer.color" />
-        <WaitingFor v-if="game.phase !== 'end'" :playerView="playerView" :waitingfor="playerView.waitingFor" :requestId="playerView.requestId" />
-      </div>
-
-      <div class="player-home-block player-home-block--hand" v-if="playerView.draftedCards.length > 0">
-        <DynamicTitle title="Drafted cards" :color="thisPlayer.color" />
-        <div v-for="card in playerView.draftedCards" :key="card.name" class="cardbox">
-          <Card :card="card" />
+      <template #dock>
+        <div v-if="game.phase === 'end'" class="prompt-dock-game-over">
+          <span v-i18n>This game is over!</span>
+          <a :href="'the-end?id=' + playerView.id" v-i18n>Go to game results</a>
         </div>
-      </div>
+        <TerraformedBanner v-if="game.isTerraformed" :playerId="playerView.id" />
+        <PromptDock ref="promptDock" :playerView="playerView" :hideInput="selectionInput !== undefined" />
+        <div class="prompt-dock-footer">
+          <a :href="'/spectator?id=' + game.spectatorId" target="_blank" rel="noopener noreferrer" v-i18n>Spectator link</a>
+          <PurgeWarning :expectedPurgeTimeMs="game.expectedPurgeTimeMs" />
+        </div>
+      </template>
 
-      <a name="cards" class="player-home-anchor"></a>
-      <div class="player-home-block player-home-block--hand" v-if="cardsInHandCount > 0" id="shortkey-hand">
-        <div class="hiding-card-button-row">
-          <DynamicTitle title="Cards In Hand" :color="thisPlayer.color" />
-          <div :class="getHideButtonClass('HAND')" @click.prevent="toggle('HAND')">
-            <div class="played-cards-count">{{ cardsInHandCount.toString() }}</div>
-            <div class="played-cards-selection" v-i18n>{{ getToggleLabel('HAND') }}</div>
+      <template #hand>
+        <HandDrawer :playerView="playerView" />
+      </template>
+
+      <SelectionModal v-if="isSetup" :title="playerView.waitingFor?.title || 'Choose your starting cards'" :resetKey="selectionKey">
+        <PlayerSetupView :playerView="playerView" :tileView="tileView" @toggleTileView="cycleTileView()" />
+      </SelectionModal>
+      <SelectionModal v-else-if="selectionInput !== undefined" :title="selectionInput.title" :resetKey="selectionKey">
+        <PlayerInputFactory
+          :key="selectionKey"
+          :playerView="playerView"
+          :playerinput="selectionInput"
+          :onsave="submit"
+          :showsave="true"
+          :showtitle="false" />
+      </SelectionModal>
+
+      <div v-if="shownPlayer !== undefined" class="player-overlay" data-test="player-overlay" @click.self="shownPlayerColor = undefined">
+        <div class="player-overlay-panel">
+          <div :class="'player-translucent-bg-color-' + shownPlayer.color" class="other-player-header">
+            <div class="player-name">{{ shownPlayer.name }} <span v-i18n>played cards</span></div>
+            <AppButton size="big" type="close" @click="shownPlayerColor = undefined" :disableOnServerBusy="false" align="right" />
           </div>
-          <div class="text-overview" v-i18n>[ toggle cards in hand ]</div>
-          <CardSortButtons v-model:sortOrder="handSortOrder" />
-        </div>
-        <SortableCards v-show="isVisible('HAND')" :playerId="playerView.id" :cards="allCardsInHand" v-model:sortOrder="handSortOrder" />
-      </div>
-
-      <div class="player-home-block player-home-block--cards">
-        <div class="hiding-card-button-row">
-          <DynamicTitle title="Played Cards" :color="thisPlayer.color" />
-          <div class="played-cards-filters">
-            <div :class="getHideButtonClass('ACTIVE')" @click.prevent="toggle('ACTIVE')">
-              <div class="played-cards-count">{{ activeTableauCount }}</div>
-              <div class="played-cards-selection" v-i18n>{{ getToggleLabel('ACTIVE') }}</div>
-            </div>
-            <div :class="getHideButtonClass('AUTOMATED')" @click.prevent="toggle('AUTOMATED')">
-              <div class="played-cards-count">{{ automatedTableauCount }}</div>
-              <div class="played-cards-selection" v-i18n>{{ getToggleLabel('AUTOMATED') }}</div>
-            </div>
-            <div :class="getHideButtonClass('EVENT')" @click.prevent="toggle('EVENT')">
-              <div class="played-cards-count">{{ eventTableauCount }}</div>
-              <div class="played-cards-selection" v-i18n>{{ getToggleLabel('EVENT') }}</div>
-            </div>
-          </div>
-          <div class="text-overview" v-i18n>[ toggle cards filters ]</div>
-        </div>
-        <div v-for="card in getCardsByType(thisPlayer.tableau, [CardType.CORPORATION])" :key="card.name" class="cardbox">
-          <Card :card="card" :actionUsed="isCardActivated(card, thisPlayer)" :cubeColor="thisPlayer.color" />
-        </div>
-        <div v-for="card in getCardsByType(thisPlayer.tableau, [CardType.CEO])" :key="card.name" class="cardbox">
-          <Card :card="card" :actionUsed="isCardActivated(card, thisPlayer)" :cubeColor="thisPlayer.color" />
-        </div>
-        <div v-show="isVisible('ACTIVE')" v-for="card in activeTableauCards" :key="card.name" class="cardbox">
-          <Card :card="card" :actionUsed="isCardActivated(card, thisPlayer)" :cubeColor="thisPlayer.color" />
-        </div>
-
-        <StackedCards v-show="isVisible('AUTOMATED')" :cards="automatedTableauCards" />
-
-        <StackedCards v-show="isVisible('EVENT')" :cards="eventTableauCards" />
-
-      </div>
-
-      <div v-if="thisPlayer.selfReplicatingRobotsCards.length > 0" class="player-home-block">
-        <DynamicTitle title="Self-replicating Robots cards" :color="thisPlayer.color" />
-        <div>
-          <div v-for="card in thisPlayer.selfReplicatingRobotsCards" :key="card.name" class="cardbox">
-            <Card :card="card" />
+          <div class="player-overlay-content">
+            <PlayerTableau :player="shownPlayer" :actionable="false" />
           </div>
         </div>
       </div>
-    </div>
-
-    <div v-if="thisPlayer.underworldData.tokens.length > 0">
-      <DynamicTitle title="Claimed Underground Resource Tokens" :color="thisPlayer.color" />
-      <UndergroundTokens :underworldData="thisPlayer.underworldData" />
-    </div>
-
-    <template v-if="thisPlayer.tableau.length === 0">
-      <PlayerSetupView :playerView="playerView" :tileView="tileView" @toggleTileView="cycleTileView()" />
-    </template>
-
-    <div v-if="game.colonies.length > 0" class="player-home-block" ref="colonies" id="shortkey-colonies">
-      <a name="colonies" class="player-home-anchor hotkey-target"></a>
-      <DynamicTitle title="Colonies" :color="thisPlayer.color" />
-      <div class="colonies-fleets-cont">
-        <div class="colonies-player-fleets" v-for="colonyPlayer in playerView.players" :key="colonyPlayer.color">
-          <div :class="'colonies-fleet colonies-fleet-'+ colonyPlayer.color" v-for="idx in getFleetsCountRange(colonyPlayer)" :key="idx"></div>
-        </div>
-      </div>
-      <div class="player-home-colony-cont">
-        <div class="player-home-colony" v-for="colony in game.colonies" :key="colony.name">
-          <Colony :colony="colony" :active="colony.isActive" />
-        </div>
-      </div>
-    </div>
-
-    <div>
-      <a :href="'/spectator?id=' +game.spectatorId" target="_blank" rel="noopener noreferrer" v-i18n>Spectator link</a>
-    </div>
-    <PurgeWarning :expectedPurgeTimeMs="game.expectedPurgeTimeMs" />
+    </GameLayout>
+    <CardPreview :preview="cardPreview" />
     <KeyboardShortcuts v-show="keyboardShortcutOpened" @close="keyboardShortcutOpened = false" />
   </div>
 </template>
 
 <script lang="ts">
-import {defineComponent} from 'vue';
+import {defineComponent, reactive} from 'vue';
 
-import Card from '@/client/components/card/Card.vue';
-import PlayersOverview from '@/client/components/overview/PlayersOverview.vue';
-import WaitingFor from '@/client/components/WaitingFor.vue';
-import Sidebar from '@/client/components/Sidebar.vue';
-import Colony from '@/client/components/colonies/Colony.vue';
+import Board from '@/client/components/Board.vue';
+import Turmoil from '@/client/components/turmoil/Turmoil.vue';
+import MoonBoard from '@/client/components/moon/MoonBoard.vue';
+import PlanetaryTracks from '@/client/components/pathfinders/PlanetaryTracks.vue';
+import DeltaProjectBoard from '@/client/components/delta/DeltaProjectBoard.vue';
 import LogPanel from '@/client/components/logpanel/LogPanel.vue';
-import GameBoardView from '@/client/components/GameBoardView.vue';
 import PlayerSetupView from '@/client/components/PlayerSetupView.vue';
-import DynamicTitle from '@/client/components/common/DynamicTitle.vue';
-import SortableCards from '@/client/components/SortableCards.vue';
-import CardSortButtons from '@/client/components/CardSortButtons.vue';
-import {SortOrder} from '@/client/utils/SortOrder';
-import TopBar from '@/client/components/TopBar.vue';
-import StackedCards from '@/client/components/StackedCards.vue';
 import PurgeWarning from '@/client/components/common/PurgeWarning.vue';
-import UndergroundTokens from '@/client/components/underworld/UndergroundTokens.vue';
+import AppButton from '@/client/components/common/AppButton.vue';
 import KeyboardShortcuts from '@/client/components/KeyboardShortcuts.vue';
-import {getPreferences, Preferences, PreferencesManager} from '@/client/utils/PreferencesManager';
+import TerraformedBanner from '@/client/components/TerraformedBanner.vue';
+import PlayerTableau from '@/client/components/PlayerTableau.vue';
+import StandardProjectsPanel from '@/client/components/StandardProjectsPanel.vue';
+import MilestonesAwardsPanel from '@/client/components/MilestonesAwardsPanel.vue';
+import ColoniesPanel from '@/client/components/colonies/ColoniesPanel.vue';
+import PlayersStrip from '@/client/components/overview/PlayersStrip.vue';
+import GameLayout from '@/client/components/layout/GameLayout.vue';
+import StatusBar from '@/client/components/layout/StatusBar.vue';
+import ContextTabs from '@/client/components/layout/ContextTabs.vue';
+import PromptDock from '@/client/components/layout/PromptDock.vue';
+import HandDrawer from '@/client/components/layout/HandDrawer.vue';
+import FitToBox from '@/client/components/layout/FitToBox.vue';
+import SelectionModal from '@/client/components/layout/SelectionModal.vue';
+import CardPreviewComponent from '@/client/components/layout/CardPreview.vue';
+import PlayerInputFactory from '@/client/components/PlayerInputFactory.vue';
+import {CardPreview, CARD_PREVIEW_KEY} from '@/client/components/card/cardPreview';
+import {PlayerInputModel} from '@/common/models/PlayerInputModel';
+import {Phase} from '@/common/Phase';
+import {ContextTab, ContextTabId, tabForInput, tabsFor} from '@/client/components/layout/contextTabsList';
+import {TurnController, TURN_CONTROLLER_KEY} from '@/client/components/actions/turnActions';
 import {GameModel} from '@/common/models/GameModel';
 import {PlayerViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
-import {CardType} from '@/common/cards/CardType';
-import {getCardsByType, isCardActivated} from '@/client/utils/CardUtils';
-import {sortActiveCards} from '@/client/utils/ActiveCardsSortingOrder';
-import {CardModel} from '@/common/models/CardModel';
-import {getCardOrThrow} from '../cards/ClientCardManifest';
+import {InputResponse} from '@/common/inputs/InputResponse';
+import {Color} from '@/common/Color';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 
-type PlayerHomeModel = {
-  showHand: boolean;
-  showActiveCards: boolean;
-  showAutomatedCards: boolean;
-  showEventCards: boolean;
-  /** Current sort order of the hand, or undefined before the player picks one and after they reorder by hand. */
-  handSortOrder: SortOrder | undefined;
-}
-
-type ToggleableCardType = 'HAND' | 'ACTIVE' | 'AUTOMATED' | 'EVENT';
-
-const typeToDataModel: Record<ToggleableCardType, {key: Exclude<keyof PlayerHomeModel, 'handSortOrder'>, preference: keyof Preferences}> = {
-  HAND: {key: 'showHand', preference: 'hide_hand'},
-  ACTIVE: {key: 'showActiveCards', preference: 'hide_active_cards'},
-  AUTOMATED: {key: 'showAutomatedCards', preference: 'hide_automated_cards'},
-  EVENT: {key: 'showEventCards', preference: 'hide_event_cards'},
-} as const;
+type DataModel = {
+  /** The player whose tableau is shown in the overlay, if any. */
+  shownPlayerColor: Color | undefined;
+  controller: TurnController;
+  cardPreview: CardPreview;
+};
 
 export default defineComponent({
   name: 'PlayerHome',
   mixins: [HomeMixin],
-  data(): PlayerHomeModel {
-    const preferences = getPreferences();
-    return {
-      showHand: !preferences.hide_hand,
-      showActiveCards: !preferences.hide_active_cards,
-      showAutomatedCards: !preferences.hide_automated_cards,
-      showEventCards: !preferences.hide_event_cards,
-      handSortOrder: undefined,
-    };
-  },
-  watch: {
-    showHand: function hide_hand() {
-      PreferencesManager.INSTANCE.set('hide_hand', !this.showHand);
-    },
-    showActiveCards: function toggle_active_cards() {
-      PreferencesManager.INSTANCE.set('hide_active_cards', !this.showActiveCards);
-    },
-    showAutomatedCards: function toggle_automated_cards() {
-      PreferencesManager.INSTANCE.set('hide_automated_cards', !this.showAutomatedCards);
-    },
-    showEventCards: function toggle_event_cards() {
-      PreferencesManager.INSTANCE.set('hide_event_cards', !this.showEventCards);
-    },
-  },
   props: {
     playerView: {
       type: Object as () => PlayerViewModel,
       required: true,
+    },
+  },
+  data(): DataModel {
+    const controller = reactive(new TurnController(
+      () => this.playerView.waitingFor,
+      (response: InputResponse) => this.submit(response)));
+    return {
+      shownPlayerColor: undefined,
+      controller: controller as TurnController,
+      cardPreview: new CardPreview(),
+    };
+  },
+  provide() {
+    return {
+      [TURN_CONTROLLER_KEY as symbol]: this.controller,
+      [CARD_PREVIEW_KEY as symbol]: this.cardPreview,
+    };
+  },
+  watch: {
+    playerView() {
+      this.controller.unfocus();
+      if (this.controller.menu !== undefined) {
+        this.controller.pendingHint = {};
+      }
+      const tab = tabForInput(this.controller.waitingFor);
+      if (tab !== undefined) {
+        this.selectTab(tab);
+      }
     },
   },
   computed: {
@@ -240,113 +196,96 @@ export default defineComponent({
     game(): GameModel {
       return this.playerView.game;
     },
-    CardType(): typeof CardType {
-      return CardType;
+    /** True before the player has a tableau: corporation and initial card selection. */
+    isSetup(): boolean {
+      return this.thisPlayer.tableau.length === 0;
     },
-    cardsInHandCount(): number {
-      const playerView = this.playerView;
-      return playerView.cardsInHand.length + playerView.preludeCardsInHand.length + playerView.ceoCardsInHand.length;
+    /** The draft or research choice, shown in its own dialog rather than the prompt dock. */
+    selectionInput(): PlayerInputModel | undefined {
+      const phase = this.game.phase;
+      if (phase !== Phase.INITIALDRAFTING && phase !== Phase.DRAFTING && phase !== Phase.RESEARCH) {
+        return undefined;
+      }
+      return this.playerView.waitingFor;
     },
-    allCardsInHand(): Array<CardModel> {
-      const playerView = this.playerView;
-      return playerView.preludeCardsInHand
-        .concat(playerView.ceoCardsInHand)
-        .concat(playerView.cardsInHand);
+    /** Changes with each new thing to choose. */
+    selectionKey(): string {
+      return `${this.playerView.requestId ?? ''}`;
     },
-    activeTableauCount(): number {
-      return getCardsByType(this.thisPlayer.tableau, [CardType.ACTIVE]).length;
+    isPlayerActing(): boolean {
+      return this.playerView.players.length > 1 && this.playerView.waitingFor !== undefined && !this.playerView.waitingFor.optional;
     },
-    automatedTableauCount(): number {
-      return getCardsByType(this.thisPlayer.tableau, [CardType.AUTOMATED, CardType.PRELUDE]).length;
+    shownPlayer(): PublicPlayerModel | undefined {
+      return this.playerView.players.find((player) => player.color === this.shownPlayerColor);
     },
-    eventTableauCount(): number {
-      return getCardsByType(this.thisPlayer.tableau, [CardType.EVENT]).length;
-    },
-    activeTableauCards(): Array<CardModel> {
-      const cards = getCardsByType(this.thisPlayer.tableau, [CardType.ACTIVE, CardType.PRELUDE]);
-      return [...sortActiveCards(cards.filter((c) => this.isActive(c)))];
-    },
-    automatedTableauCards(): Array<CardModel> {
-      const cards = getCardsByType(this.thisPlayer.tableau, [CardType.AUTOMATED, CardType.PRELUDE]);
-      return cards.filter((c) => this.isNotActive(c));
-    },
-    eventTableauCards(): Array<CardModel> {
-      return [...getCardsByType(this.thisPlayer.tableau, [CardType.EVENT])];
-    },
-    getCardsByType(): typeof getCardsByType {
-      return getCardsByType;
-    },
-    isCardActivated(): typeof isCardActivated {
-      return isCardActivated;
-    },
-    sortActiveCards(): typeof sortActiveCards {
-      return sortActiveCards;
+    /** Tabs with something the player can do right now. */
+    badges(): Array<ContextTabId> {
+      const controller = this.controller;
+      const badges: Array<ContextTabId> = [];
+      if (controller.find('cardAction') !== undefined || controller.find('ceoAction') !== undefined) {
+        badges.push('tableau');
+      }
+      if (controller.find('trade') !== undefined || controller.waitingFor?.type === 'colony') {
+        badges.push('colonies');
+      }
+      if (controller.find('milestone') !== undefined || controller.find('award') !== undefined) {
+        badges.push('milestones');
+      }
+      if (controller.find('standardProject') !== undefined) {
+        badges.push('standardProjects');
+      }
+      if (controller.find('delegate') !== undefined || controller.find('rulingPolicy') !== undefined || controller.waitingFor?.type === 'party') {
+        badges.push('turmoil');
+      }
+      return badges;
     },
   },
-
   components: {
-    DynamicTitle,
-    Card,
-    PlayersOverview,
-    WaitingFor,
-    Sidebar,
-    Colony,
+    Board,
+    Turmoil,
+    MoonBoard,
+    PlanetaryTracks,
+    DeltaProjectBoard,
     LogPanel,
-    SortableCards,
-    CardSortButtons,
-    TopBar,
-    GameBoardView,
     PlayerSetupView,
-    StackedCards,
     PurgeWarning,
-    UndergroundTokens,
+    AppButton,
     KeyboardShortcuts,
+    TerraformedBanner,
+    PlayerTableau,
+    StandardProjectsPanel,
+    MilestonesAwardsPanel,
+    ColoniesPanel,
+    PlayersStrip,
+    GameLayout,
+    StatusBar,
+    ContextTabs,
+    PromptDock,
+    HandDrawer,
+    FitToBox,
+    SelectionModal,
+    CardPreview: CardPreviewComponent,
+    PlayerInputFactory,
   },
   methods: {
-    isPlayerActing(playerView: PlayerViewModel) : boolean {
-      return playerView.players.length > 1 && playerView.waitingFor !== undefined && !playerView.waitingFor.optional;
+    contextTabs(): Array<ContextTab> {
+      return tabsFor(this.game, true);
     },
-    getFleetsCountRange(player: PublicPlayerModel): Array<number> {
-      const fleetsRange = [];
-      for (let i = 0; i < player.fleetSize - player.tradesThisGeneration; i++) {
-        fleetsRange.push(i);
+    submit(response: InputResponse): void {
+      const promptDock = this.$refs.promptDock as {submit: (response: InputResponse) => void} | undefined;
+      promptDock?.submit(response);
+    },
+    onSelectPlayer(color: Color): void {
+      if (color === this.thisPlayer.color) {
+        this.selectTab('tableau');
+        this.shownPlayerColor = undefined;
+      } else {
+        this.shownPlayerColor = this.shownPlayerColor === color ? undefined : color;
       }
-      return fleetsRange;
-    },
-    toggle(type: ToggleableCardType): void {
-      this[typeToDataModel[type].key] = !this[typeToDataModel[type].key];
-    },
-    isVisible(type: ToggleableCardType): boolean {
-      return this[typeToDataModel[type].key];
-    },
-    getToggleLabel(hideType: ToggleableCardType): string {
-      const val = this[typeToDataModel[hideType].key];
-      return val ? '✔' : '';
-    },
-    getHideButtonClass(hideType: ToggleableCardType): string {
-      const prefix = 'hiding-card-button ';
-      switch (hideType) {
-      case 'HAND':
-        return prefix + (this.showHand ? 'hand-toggle' : 'hand-toggle-transparent');
-      case 'ACTIVE':
-        return prefix + (this.showActiveCards ? 'active' : 'active-transparent');
-      case 'AUTOMATED':
-        return prefix + (this.showAutomatedCards ? 'automated' : 'automated-transparent');
-      case 'EVENT':
-        return prefix + (this.showEventCards ? 'event' : 'event-transparent');
-      }
-    },
-    isActive(cardModel: CardModel): boolean {
-      const card = getCardOrThrow(cardModel.name);
-      return card.type === CardType.ACTIVE || card.hasAction;
-    },
-    isNotActive(cardModel: CardModel): boolean {
-      return !getCardOrThrow(cardModel.name).hasAction;
     },
   },
   mounted() {
     setDocumentTitle(this.game.name);
   },
 });
-
 </script>

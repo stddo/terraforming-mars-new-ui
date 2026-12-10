@@ -17,7 +17,9 @@
           <div :class="'party-name party-name--'+partyNameToCss(turmoil.ruling)" v-i18n>{{ turmoil.ruling }}</div>
         </div>
         <div class="dominant-party-bonus">
-          <TurmoilAgenda v-if="turmoil.ruling" :id="getPolicy(turmoil.ruling)" />
+          <ActionTarget :actions="rulingPolicyActions()">
+            <TurmoilAgenda v-if="turmoil.ruling" :id="getPolicy(turmoil.ruling)" />
+          </ActionTarget>
         </div>
         <div class="policy-user-cubes">
           <template v-for="n in turmoil.policyActionUsers" :key="n.color">
@@ -56,7 +58,11 @@
       </div>
 
       <div class="grid-parties">
-        <div v-for="party in turmoil.parties" :key="party.name" :class="'board-party board-party--'+partyNameToCss(party.name)">
+        <ActionTarget v-for="party in turmoil.parties"
+          :key="party.name"
+          :class="'action-target--box board-party board-party--'+partyNameToCss(party.name)"
+          :actions="partyActions(party.name)"
+          :data-test="'party-actions-' + party.name">
           <div class="grid-delegates">
             <div class="delegate-spot" v-for="n in 6" :key="n">
               <div v-if="party.delegates.length >= n" :class="'player-token '+party.delegates[n-1].color">{{ party.delegates[n-1].number }}</div>
@@ -66,7 +72,7 @@
           <div class="party-bonus">
             <TurmoilAgenda type="party-bonus" :id="getBonus(party.name)" />
           </div>
-        </div>
+        </ActionTarget>
       </div>
 
       <div class="turmoil-party-transition-arrow-grid">
@@ -82,16 +88,25 @@
 
 <script lang="ts">
 
-import {defineComponent} from 'vue';
+import {defineComponent, inject} from 'vue';
 import {vueRoot} from '@/client/components/vueRoot';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {TurmoilModel} from '@/common/models/TurmoilModel';
 import TurmoilAgenda from '@/client/components/turmoil/TurmoilAgenda.vue';
 import GlobalEvent from '@/client/components/turmoil/GlobalEvent.vue';
+import ActionTarget from '@/client/components/actions/ActionTarget.vue';
+import {TargetAction, TURN_CONTROLLER_KEY} from '@/client/components/actions/turnActions';
 import {BonusId, PolicyId} from '@/common/turmoil/Types';
 
 export default defineComponent({
   name: 'Turmoil',
+  setup() {
+    const controller = inject(TURN_CONTROLLER_KEY, undefined);
+    return {
+      partyActions: (partyName: PartyName): ReadonlyArray<TargetAction> => controller?.partyActions(partyName) ?? [],
+      rulingPolicyActions: (): ReadonlyArray<TargetAction> => controller?.rulingPolicyActions() ?? [],
+    };
+  },
   props: {
     turmoil: {
       type: Object as () => TurmoilModel,
@@ -157,6 +172,7 @@ export default defineComponent({
     },
   },
   components: {
+    ActionTarget,
     GlobalEvent,
     TurmoilAgenda,
   },

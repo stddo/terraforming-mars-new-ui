@@ -8,7 +8,9 @@
     <div class="sortable-cards">
       <div ref="draggers" :class="{ 'dragging': Boolean(dragCard) }" v-for="(card, index) in getSortedCards()" :key="card.name" draggable="true" @dragend="onDragEnd()" @dragstart="onDragStart(card.name)" @dragover.prevent="onDragOver(card.name, $event)">
         <div ref="cardbox" class="cardbox" @click="clickMethod">
-          <Card :card="card" />
+          <ActionTarget :actions="actionsFor(card)">
+            <Card :card="card" />
+          </ActionTarget>
           <div v-if="showReorder" class="reorder-banners-container">
             <div class="reorder-banners-left" v-if="index > 0"></div>
             <div class="reorder-banners-right" v-if="index < cards.length - 1"></div>
@@ -22,6 +24,8 @@
 <script lang="ts">
 import {defineComponent} from 'vue';
 import Card from '@/client/components/card/Card.vue';
+import ActionTarget from '@/client/components/actions/ActionTarget.vue';
+import {TargetAction} from '@/client/components/actions/turnActions';
 import {CardName} from '@/common/cards/CardName';
 import {CardModel} from '@/common/models/CardModel';
 import {CardOrderStorage} from '@/client/utils/CardOrderStorage';
@@ -66,6 +70,7 @@ export default defineComponent({
   name: 'SortableCards',
   components: {
     Card,
+    ActionTarget,
   },
   props: {
     cards: {
@@ -84,6 +89,11 @@ export default defineComponent({
     sortOrder: {
       type: Object as () => SortOrder | undefined,
       required: false,
+    },
+    /** Actions the player can take with each card, shown when the card is clicked. */
+    actionsFor: {
+      type: Function as unknown as () => (card: CardModel) => ReadonlyArray<TargetAction>,
+      default: () => [],
     },
   },
   emits: ['update:sortOrder'],

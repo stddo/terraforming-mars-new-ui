@@ -14,6 +14,7 @@ import {PreferencesManager} from '@/client/utils/PreferencesManager';
 import {CardOrderStorage} from '@/client/utils/CardOrderStorage';
 import {SelectProjectCardToPlayResponse} from '@/common/inputs/InputResponse';
 import {asComplete} from './utils/models';
+import {fakeTurnController} from './actions/fakeTurnController';
 
 describe('SelectProjectCardToPlay', () => {
   let saveResponse: SelectProjectCardToPlayResponse | undefined;
@@ -312,6 +313,20 @@ describe('SelectProjectCardToPlay', () => {
 
     await tester.clickSave();
     expect(saveResponse?.payment).deep.eq(Payment.of({microbes: 3, megacredits: 4}));
+  });
+
+  it('plays a clicked card straight away when only M€ can pay', () => {
+    saveResponse = undefined;
+    setupCardForPurchase(CardName.BIRDS, 10, {megacredits: 20}, {}, {hinted: true});
+
+    expect(saveResponse).deep.eq({type: 'projectCard', card: CardName.BIRDS, payment: Payment.of({megacredits: 10})});
+  });
+
+  it('asks how to pay for a clicked card that steel can pay for', () => {
+    saveResponse = undefined;
+    setupCardForPurchase(CardName.REGO_PLASTICS, 10, {steel: 4, megacredits: 20}, {paymentOptions: {steel: true}}, {hinted: true});
+
+    expect(saveResponse).is.undefined;
   });
 
   it('using steel', async () => {
@@ -787,7 +802,7 @@ describe('SelectProjectCardToPlay', () => {
     cardCost: number,
     playerFields: Partial<PublicPlayerModel>,
     playerInputFields: Partial<SelectProjectCardToPlayModel>,
-    options?: {reserveUnits?: Units, canPayWith?: CardModel['standardProjectCanPayWith']}) {
+    options?: {reserveUnits?: Units, canPayWith?: CardModel['standardProjectCanPayWith'], hinted?: boolean}) {
     const thisPlayer: Partial<PublicPlayerModel> = Object.assign({
       cards: [{name: cardName, calculatedCost: cardCost}],
       steel: 0,
@@ -825,9 +840,12 @@ describe('SelectProjectCardToPlay', () => {
       playerInput.cards![0].reserveUnits = options.reserveUnits;
       playerInput.cards![0].standardProjectCanPayWith = options.canPayWith;
     }
+    const {controller, provide} = fakeTurnController();
+    controller.pendingHint = {card: cardName};
 
     return mount(SelectProjectCardToPlay, {
       ...globalConfig,
+      global: {...globalConfig.global, ...(options?.hinted === true ? {provide} : {})},
       props: {
         playerView: asComplete<PlayerViewModel>(playerView),
         playerinput: playerInput,

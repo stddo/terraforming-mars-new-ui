@@ -38,8 +38,9 @@
 </template>
 
 <script lang="ts">
-import {defineComponent} from 'vue';
+import {defineComponent, inject} from 'vue';
 import {SpendableResource} from '@/common/inputs/Spendable';
+import {Payment} from '@/common/inputs/Payment';
 import Card from '@/client/components/card/Card.vue';
 import {getCardOrThrow} from '@/client/cards/ClientCardManifest';
 import {CardModel} from '@/common/models/CardModel';
@@ -55,10 +56,15 @@ import WarningsComponent from '@/client/components/WarningsComponent.vue';
 import PaymentForm from '@/client/components/PaymentForm.vue';
 import {Ledger} from '@/client/components/PaymentLedger';
 import {getPreferences} from '@/client/utils/PreferencesManager';
+import {InputHint, TURN_CONTROLLER_KEY} from '@/client/components/actions/turnActions';
 
 export default defineComponent({
   name: 'SelectProjectCardToPlay',
   mixins: [PaymentWidgetMixin],
+  setup() {
+    const hint: InputHint = {...inject(TURN_CONTROLLER_KEY, undefined)?.hint};
+    return {initialHint: hint};
+  },
   props: {
     playerView: {
       type: Object as () => PlayerViewModel,
@@ -146,6 +152,8 @@ export default defineComponent({
       cardName: card?.name,
       card: card,
       cards: cards,
+      /** True when the player chose this card elsewhere, so it is the only one shown. */
+      onlyHinted: false,
       cost: card?.calculatedCost ?? 0,
       available: Units.of({}),
     };
@@ -156,14 +164,50 @@ export default defineComponent({
     WarningsComponent,
   },
   created() {
+    const hinted = this.cards.find((c) => c.name === this.initialHint.card && c.isDisabled !== true);
+    if (hinted !== undefined) {
+      this.card = hinted;
+      this.cardName = hinted.name;
+      this.cost = hinted.calculatedCost ?? 0;
+      this.onlyHinted = true;
+    }
     if (this.cards.length === 0) {
       return;
     }
     this.updateAvailableUnits();
   },
+  mounted() {
+    this.maybePayWithMegacredits();
+  },
   methods: {
+    /*
+     * Plays a card the player chose elsewhere straight away when M€ is the only way to pay.
+     *
+     * Cards with extra costs or warnings still show the form so the player sees them.
+     */
+    maybePayWithMegacredits() {
+      const card = this.card;
+      if (!this.onlyHinted || card === undefined) {
+        return;
+      }
+      const extraCosts = Object.values(card.additionalProjectCosts ?? {}).some((amount) => (amount ?? 0) > 0);
+      if (extraCosts || (card.warnings?.length ?? 0) > 0) {
+        return;
+      }
+      const available = this.getAvailableUnits();
+      if (this.order.some((unit) => unit !== 'megacredits' && available[unit] > 0)) {
+        return;
+      }
+      if (this.playerView.thisPlayer.megacredits < this.cost) {
+        return;
+      }
+      this.onsave({type: 'projectCard', card: card.name, payment: Payment.of({megacredits: this.cost})});
+    },
     /* Disabled hand cards are shown only in the experimental UI. Standard projects are always shown. */
     isVisible(card: CardModel): boolean {
+      if (this.onlyHinted) {
+        return card.name === this.cardName;
+      }
       return this.experimentalUI || !card.isDisabled || card.standardProjectCanPayWith !== undefined;
     },
     getCard() {

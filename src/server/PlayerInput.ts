@@ -4,6 +4,7 @@ import {PlayerInputType} from '../common/input/PlayerInputType';
 import {InputResponse} from '../common/inputs/InputResponse';
 import {IPlayer} from './IPlayer';
 import {PlayerInputModel} from '../common/models/PlayerInputModel';
+import {ActionId} from '../common/inputs/ActionId';
 
 export interface PlayerInput {
     type: PlayerInputType;
@@ -13,6 +14,8 @@ export interface PlayerInput {
 
     // Contextual annotation identifying this PlayerInput.
     annotation: string | undefined;
+    /** Identifier of this input when it is an option in the main action menu. */
+    actionId?: ActionId;
     /**
      * When false, this input should not be the default selected PlayerInput.
      * When unset or true, this input may be the default selected PlayerInput.
@@ -51,6 +54,7 @@ export abstract class BasePlayerInput<T> implements PlayerInput {
   public cb: (param: T) => PlayerInput | undefined = NULL_FUNCTION;
   public eligibleForDefault: boolean | undefined = undefined;
   public annotation: string | undefined;
+  public actionId?: ActionId;
   public optional?: boolean;
 
   public abstract toModel(player: IPlayer): PlayerInputModel;
